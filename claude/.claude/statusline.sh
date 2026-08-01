@@ -12,14 +12,19 @@ set -uo pipefail
 
 input=$(cat)
 # Tab-delimited, so paths and model names containing spaces survive the read.
-IFS=$'\t' read -r dir model used size pct transcript < <(jq -r '[
+IFS=$'\t' read -r dir model effort used size pct transcript rl5 rl5_reset rl7 < <(jq -r '[
   (.workspace.current_dir // .cwd // "-"),
   # "Opus 4.8 (1M context)" -> "Opus 4.8"; the window size is shown separately.
   ((.model.display_name // "-") | sub(" *\\([^)]*context\\)$"; "")),
+  (.effort.level // "-"),
   (.context_window.total_input_tokens // 0),
   (.context_window.context_window_size // 0),
   (.context_window.used_percentage // 0 | round),
-  (.transcript_path // "")
+  (.transcript_path // ""),
+  # -1 means "not reported" — 0 is a real value (a freshly reset window).
+  (.rate_limits.five_hour.used_percentage // -1 | round),
+  (.rate_limits.five_hour.resets_at // 0),
+  (.rate_limits.seven_day.used_percentage // -1 | round)
 ] | @tsv' <<<"$input")
 [[ "$dir" == "-" ]] && dir="$PWD"
 
@@ -69,17 +74,48 @@ human() {
   else printf '%s' "$n"; fi
 }
 
+# Green while there is room, yellow past 60%, red past 80% — every gauge here is
+# about noticing a ceiling before you hit it, not reading exact numbers.
+gauge_colour() {
+  if   (( $1 >= 80 )); then printf '1;31'
+  elif (( $1 >= 60 )); then printf '1;33'
+  else printf '32'; fi
+}
+
+# Seconds-from-now to "1h47m" / "47m"; how long until the window frees up is the
+# actionable part, not the wall-clock time it happens at.
+countdown() {
+  local s=$(( $1 - $(date +%s) ))
+  if   (( s <= 0 ));   then printf 'now'
+  elif (( s >= 3600 )); then printf '%dh%02dm' $(( s / 3600 )) $(( s % 3600 / 60 ))
+  else printf '%dm' $(( (s + 59) / 60 )); fi
+}
+
 printf '%s ' "$badge"
 printf '%s' "${prompt%"${prompt##*[![:space:]]}"}" # trailing-space trim
-[[ "$model" != "-" ]] && printf ' \033[2m(%s)\033[0m' "$model"
+
+# "(Opus 5 · medium)" — model and reasoning effort share one dim parenthetical,
+# since neither is worth a segment of its own.
+if [[ "$model" != "-" || "$effort" != "-" ]]; then
+  label=""
+  [[ "$model"  != "-" ]] && label="$model"
+  [[ "$effort" != "-" ]] && label="${label:+$label · }$effort"
+  printf ' \033[2m(%s)\033[0m' "$label"
+fi
 
 if (( size > 0 )); then
-  # Green while there is room, yellow past 60%, red past 80% — the point is to
-  # notice compaction coming before it happens, not to read exact numbers.
-  if   (( pct >= 80 )); then colour='1;31'
-  elif (( pct >= 60 )); then colour='1;33'
-  else colour='32'; fi
   printf ' \033[%sm◧ %s%%\033[0m \033[2m%s/%s\033[0m' \
-    "$colour" "$pct" "$(human "$used")" "$(human "$size")"
+    "$(gauge_colour "$pct")" "$pct" "$(human "$used")" "$(human "$size")"
 fi
+
+# Usage against the 5-hour limit, with the time until it resets.
+if (( rl5 >= 0 )); then
+  printf ' \033[%sm◷ %s%%\033[0m' "$(gauge_colour "$rl5")" "$rl5"
+  (( rl5_reset > 0 )) && printf ' \033[2m%s\033[0m' "$(countdown "$rl5_reset")"
+fi
+
+# The weekly window earns its space only once it is genuinely filling up; below
+# half it is noise sitting next to a 5-hour gauge that resets far sooner.
+(( rl7 >= 50 )) && printf ' \033[%sm7d %s%%\033[0m' "$(gauge_colour "$rl7")" "$rl7"
+
 printf '\n'
