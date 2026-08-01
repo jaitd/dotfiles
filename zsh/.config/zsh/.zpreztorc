@@ -15,8 +15,11 @@
 # Color output (auto set to 'no' on dumb terminals).
 zstyle ':prezto:*:*' color 'yes'
 
-# Add additional directories to load prezto modules from
-zstyle ':prezto:load' pmodule-dirs $HOME/.zprezto-contrib
+# Add additional directories to load prezto modules from. Guarded: pmodload
+# warns once per module load if the directory is absent, and nothing in the
+# pmodule list below actually comes from contrib.
+[[ -d $HOME/.zprezto-contrib ]] &&
+  zstyle ':prezto:load' pmodule-dirs $HOME/.zprezto-contrib
 
 # Allow module overrides when pmodule-dirs causes module name collisions
 # zstyle ':prezto:load' pmodule-allow-overrides 'yes'
