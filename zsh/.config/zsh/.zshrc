@@ -25,15 +25,12 @@ path_append()  { [[ -d $1 ]] && path=($path $1) }
 # The one place non-brew user binaries land: uv, pipx, cargo-installed shims.
 path_prepend $HOME/.local/bin
 
-# pnpm — global binaries. Prefers the XDG location but falls back to pnpm's
-# macOS default, because migrating means regenerating every global shim (they
-# bake absolute paths into NODE_PATH) and re-running `pnpm install` in each
-# project (node_modules symlinks into the store by absolute path). Drops to a
-# single branch once one of the two is gone. Exported even when neither exists,
-# since `pnpm setup` reads it to decide where to install.
+# pnpm — global binaries. node and pnpm themselves come from mise; this is only
+# where `pnpm add -g` puts its shims. Exported even when the directory does not
+# exist yet, since pnpm reads it to decide where to install.
 export PNPM_HOME=$XDG_DATA_HOME/pnpm
-[[ ! -d $PNPM_HOME && -d $HOME/Library/pnpm ]] && export PNPM_HOME=$HOME/Library/pnpm
-path_prepend $PNPM_HOME
+path_prepend $PNPM_HOME/bin   # pnpm >= 10
+path_prepend $PNPM_HOME       # pnpm < 10 put shims directly in PNPM_HOME
 
 # Rust. rustup owns ~/.cargo and ~/.rustup and records absolute paths in its
 # toolchain metadata, so these are deliberately NOT moved under $XDG_DATA_HOME.
