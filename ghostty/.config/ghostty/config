@@ -49,3 +49,5 @@ keybind = ctrl+alt+left=goto_split:left
 keybind = ctrl+alt+right=goto_split:right
 keybind = ctrl+alt+up=goto_split:up
 keybind = ctrl+alt+down=goto_split:down
+# Drop-down terminal from anywhere, even when Ghostty is not focused.
+keybind = global:ctrl+backquote=toggle_quick_terminal
