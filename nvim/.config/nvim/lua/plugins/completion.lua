@@ -4,18 +4,14 @@
 return {
   "saghen/blink.cmp",
   version = "*",
-  dependencies = {
-    {
-      "L3MON4D3/LuaSnip",
-      dependencies = { "rafamadriz/friendly-snippets" },
-      config = function()
-        require("luasnip.loaders.from_vscode").lazy_load()
-      end,
-    },
-  },
+  -- friendly-snippets is data, not an engine: blink's own snippet source reads
+  -- its vscode-style JSON off the runtimepath, so no LuaSnip in between.
+  dependencies = { "rafamadriz/friendly-snippets" },
   event = { "InsertEnter", "CmdlineEnter" },
   opts = {
-    snippets = { preset = "luasnip" },
+    -- 'default' is blink's built-in engine on top of vim.snippet — enough for
+    -- LSP snippets and friendly-snippets, which is all this config expands.
+    snippets = { preset = "default" },
     -- 'default' preset: <C-y> accept, <C-n>/<C-p> or arrows to select,
     -- <C-space> open/docs, <Tab>/<S-Tab> to jump snippet placeholders.
     keymap = {
