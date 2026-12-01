@@ -5,10 +5,17 @@
 # put them in $ZDOTDIR/secrets.zsh, which is gitignored and sourced below.
 #
 
-# Source Prezto.
-if [[ -s "$HOME/.zprezto/init.zsh" ]]; then
+# Source Prezto. It is installed under $ZDOTDIR here; $HOME/.zprezto is the
+# upstream default and stays as a fallback. Checking only the latter is how this
+# file silently ran without Prezto at all.
+if [[ -s "${ZDOTDIR:-$HOME}/.zprezto/init.zsh" ]]; then
+  source "${ZDOTDIR:-$HOME}/.zprezto/init.zsh"
+elif [[ -s "$HOME/.zprezto/init.zsh" ]]; then
   source "$HOME/.zprezto/init.zsh"
 fi
+
+# Completions installed outside Prezto's fpath (deno, etc).
+[[ -d "$ZDOTDIR/completions" ]] && fpath=("$ZDOTDIR/completions" $fpath)
 
 # Editor. .zprofile falls back to nano when these are unset; override it here so
 # git, less and friends all land in nvim.
@@ -45,8 +52,13 @@ path_append $HOME/.fly/bin
 path_append $N_PREFIX/bin
 path_append $HOME/.turso
 path_append $HOME/.pulumi/bin
+path_prepend $HOME/.opencode/bin
 
 unfunction path_prepend path_append
+
+# Installer-written env scripts (deno, uv/pipx). Guarded like the paths above.
+[[ -s "$HOME/.deno/env" ]] && source "$HOME/.deno/env"
+[[ -s "$HOME/.local/bin/env" ]] && source "$HOME/.local/bin/env"
 
 # envman
 [[ -s "$HOME/.config/envman/load.sh" ]] && source "$HOME/.config/envman/load.sh"
@@ -60,14 +72,14 @@ GCLOUD_SDK="$HOME/Downloads/google-cloud-sdk"
 # "command not found" on every prompt on machines where mise is not installed.
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
 
-# Aliases
-alias p="pnpm"
-# NOTE: `gir` is not a command — this alias has never worked. Did you mean
-# `git reset --hard @{u}`? Left as-is because that would be destructive.
-alias gro="gir --hard @{u}"
-# Only alias claude when the local install exists; otherwise fall through to
-# whatever is on PATH (Homebrew, npm -g), which is the usual case.
-[[ -x "$HOME/.claude/local/claude" ]] && alias claude="$HOME/.claude/local/claude"
+# Aliases — all of them, in aliases.zsh. Keeping a second set inline here is
+# what let the sourcing line go missing without anyone noticing.
+# Guarded rather than assumed: a partial checkout or a not-yet-run install.sh
+# should degrade to a working shell, not an error.
+[[ -r "$ZDOTDIR/aliases.zsh" ]] && source "$ZDOTDIR/aliases.zsh"
+
+# fzf keybindings and completion
+[[ -f "$HOME/.fzf.zsh" ]] && source "$HOME/.fzf.zsh"
 
 # Secrets (API keys, tokens). Gitignored — see secrets.zsh.example.
 [[ -f "$ZDOTDIR/secrets.zsh" ]] && source "$ZDOTDIR/secrets.zsh"
