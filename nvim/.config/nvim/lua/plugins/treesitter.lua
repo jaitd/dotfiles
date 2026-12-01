@@ -52,6 +52,7 @@ return {
 
     -- Enable highlighting + indentation for a buffer, auto-installing the parser
     -- if it isn't present yet (replaces the old `auto_install = true`).
+    local available -- parsers nvim-treesitter can install; computed on first need
     local function enable(buf)
       if not vim.api.nvim_buf_is_valid(buf) then
         return
@@ -62,6 +63,12 @@ return {
       end
       if #vim.api.nvim_get_runtime_file("parser/" .. lang .. ".*", false) == 0 then
         -- parser missing: install it in the background; it'll highlight next time.
+        -- Skip plugin-internal filetypes (dapui_scopes, dap-repl, ...) that have
+        -- no parser, or install() warns "skipping unsupported language".
+        available = available or require("nvim-treesitter").get_available()
+        if not vim.tbl_contains(available, lang) then
+          return
+        end
         pcall(function()
           require("nvim-treesitter").install({ lang })
         end)
