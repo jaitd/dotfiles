@@ -57,11 +57,10 @@ return {
       require("dap-python").test_runner = "pytest"
 
       dapui.setup()
-      -- open the UI when a session starts, close it when it ends
+      -- open the UI when a session starts; leave it open when the program ends
+      -- so its output stays readable in the console panel (close: <leader>du)
       dap.listeners.before.attach.dapui_config = function() dapui.open() end
       dap.listeners.before.launch.dapui_config = function() dapui.open() end
-      dap.listeners.before.event_terminated.dapui_config = function() dapui.close() end
-      dap.listeners.before.event_exited.dapui_config = function() dapui.close() end
 
       vim.fn.sign_define("DapBreakpoint", { text = "●", texthl = "DiagnosticError" })
       vim.fn.sign_define("DapBreakpointCondition", { text = "◆", texthl = "DiagnosticWarn" })
